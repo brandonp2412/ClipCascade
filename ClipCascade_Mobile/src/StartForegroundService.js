@@ -17,6 +17,7 @@ import {
   RTCSessionDescription,
 } from 'react-native-webrtc';
 import Clipboard from '@react-native-clipboard/clipboard';
+import {createClipboardDedup} from './ClipboardDedup';
 
 import {
   setDataInAsyncStorage,
@@ -53,7 +54,7 @@ module.exports = async (inputData = null) => {
         const textEncoder = new TextEncoder();
         const textDecoder = new TextDecoder();
 
-        let previous_clipboard_content_hash = '';
+        const clipboardDedup = createClipboardDedup();
         let toggle = false; // p2s toggle
         let block_image_once = false;
         let files_in_memory = null;
@@ -236,10 +237,6 @@ module.exports = async (inputData = null) => {
           return String(xxHash32(input, seed));
         };
 
-        //check if clipboard content changed
-        const newCB = async hcb => {
-          return previous_clipboard_content_hash !== hcb;
-        };
 
         const calculateBase64DecodedLength = async base64Str => {
           // Calculates the decoded byte length of a Base64-encoded string.
@@ -524,8 +521,7 @@ module.exports = async (inputData = null) => {
 
                     // hash clipboard content
                     const hcb = await hashCB(cb);
-                    if (await newCB(hcb)) {
-                      previous_clipboard_content_hash = hcb;
+                    if (clipboardDedup.shouldApply(hcb)) {
 
                       // validate clipboard size
                       if (await validateClipboardSize(cb, type_, 'Inbound')) {
@@ -649,8 +645,7 @@ module.exports = async (inputData = null) => {
 
                   // clipboad content hash
                   const hcb = await hashCB(clipContent);
-                  if (await newCB(hcb)) {
-                    previous_clipboard_content_hash = hcb;
+                  if (clipboardDedup.shouldSend(hcb)) {
 
                     if (block_image_once) {
                       block_image_once = false;
@@ -1092,8 +1087,7 @@ module.exports = async (inputData = null) => {
 
                 // clipboad content hash
                 const hcb = await hashCB(clipContent);
-                if (await newCB(hcb)) {
-                  previous_clipboard_content_hash = hcb;
+                if (clipboardDedup.shouldSend(hcb)) {
 
                   if (block_image_once) {
                     block_image_once = false;
@@ -1329,8 +1323,7 @@ module.exports = async (inputData = null) => {
 
               // hash clipboard content
               const hcb = await hashCB(cb);
-              if (await newCB(hcb)) {
-                previous_clipboard_content_hash = hcb;
+              if (clipboardDedup.shouldApply(hcb)) {
 
                 await resetReceivingFragments();
                 // validate clipboard size

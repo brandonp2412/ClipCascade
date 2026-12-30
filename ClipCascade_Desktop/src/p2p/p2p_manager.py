@@ -770,7 +770,8 @@ class P2PManager(WSInterface):
 
     async def _send(self, payload: str, payload_type: str = "text"):
         try:
-            if self.clipboard_manager.has_clipboard_changed(payload):
+            if self.clipboard_manager.should_send(payload):
+                logging.info(f"Clipboard {payload_type} sent to {self.live_connections} peer(s), {len(payload)} chars")
                 self.reset_sending_fragment_id()
                 self.reset_receiving_fragments()
 
@@ -875,7 +876,8 @@ class P2PManager(WSInterface):
                     **CipherManager.decode_from_json_string(payload)
                 )
 
-            if self.clipboard_manager.has_clipboard_changed(payload):
+            if self.clipboard_manager.should_apply(payload):
+                logging.info(f"Clipboard {payload_type} received, {len(payload)} chars")
                 self.reset_receiving_fragments()
                 self.clipboard_manager.base64_to_clipboard(
                     base64_string=payload, type_=payload_type

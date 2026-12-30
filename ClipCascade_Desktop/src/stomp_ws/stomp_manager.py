@@ -108,7 +108,7 @@ class STOMPManager(WSInterface):
     def send(self, payload: str, payload_type: str = "text"):
         try:
             if self.is_connected:
-                if self.clipboard_manager.has_clipboard_changed(payload):
+                if self.clipboard_manager.should_send(payload):
                     if self.config.data["cipher_enabled"]:
                         payload = CipherManager.encode_to_json_string(
                             **self.cipher_manager.encrypt(payload)
@@ -129,7 +129,7 @@ class STOMPManager(WSInterface):
                         **CipherManager.decode_from_json_string(payload)
                     )
 
-                if self.clipboard_manager.has_clipboard_changed(payload):
+                if self.clipboard_manager.should_apply(payload):
                     self.clipboard_manager.base64_to_clipboard(
                         base64_string=payload, type_=payload_type
                     )

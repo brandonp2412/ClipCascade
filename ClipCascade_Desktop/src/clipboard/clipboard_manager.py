@@ -3,6 +3,7 @@ import io
 import json
 import logging
 import os
+import time
 import xxhash
 
 
@@ -34,6 +35,8 @@ class ClipboardManager:
     def __init__(self, config: Config):
         self.config = config
         self.previous_clipboard_hash = 0
+        self._last_inbound = None
+        self._last_outbound = None
         self.sys_tray: TaskbarPanel = None
         self.is_files_download_enabled = False
 
@@ -120,6 +123,42 @@ class ClipboardManager:
             self.previous_clipboard_hash = current_clipboard_hash
             return True
         return False
+
+    # Copies used to be dropped whenever they matched the last payload sent
+    # or received, for as long as the client ran. Once the other device
+    # restarted or its clipboard changed without telling us, a fresh copy of
+    # that same text was thrown away silently. Only the echo of a payload we
+    # just wrote, and a duplicate event for one copy, are suppressed now.
+    ECHO_WINDOW_SECONDS = 5.0
+    DUPLICATE_WINDOW_SECONDS = 2.0
+
+    @staticmethod
+    def _recently(entry, clipboard_hash, window):
+        return (
+            entry is not None
+            and entry[0] == clipboard_hash
+            and time.monotonic() - entry[1] < window
+        )
+
+    def should_send(self, payload: str) -> bool:
+        """True when a local clipboard change should be sent to peers."""
+        clipboard_hash = ClipboardManager.hash_clipboard(payload)
+        if self._recently(self._last_inbound, clipboard_hash, self.ECHO_WINDOW_SECONDS):
+            return False
+        if self._recently(self._last_outbound, clipboard_hash, self.DUPLICATE_WINDOW_SECONDS):
+            return False
+        self._last_outbound = (clipboard_hash, time.monotonic())
+        return True
+
+    def should_apply(self, payload: str) -> bool:
+        """True when a payload from a peer should be written to the clipboard."""
+        clipboard_hash = ClipboardManager.hash_clipboard(payload)
+        if self._recently(self._last_outbound, clipboard_hash, self.ECHO_WINDOW_SECONDS):
+            return False
+        if self._recently(self._last_inbound, clipboard_hash, self.DUPLICATE_WINDOW_SECONDS):
+            return False
+        self._last_inbound = (clipboard_hash, time.monotonic())
+        return True
 
     def on_copy(self, copy_callback):
         clipboard_monitor.on_update(
