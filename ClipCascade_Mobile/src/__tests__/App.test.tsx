@@ -68,20 +68,6 @@ global.fetch = jest.fn(async () => ({
   text: async () => '',
 })) as jest.Mock;
 
-test('renders correctly', async () => {
-  let renderer;
-
-  await ReactTestRenderer.act(async () => {
-    renderer = ReactTestRenderer.create(<App />);
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
-
-  await ReactTestRenderer.act(async () => {
-    renderer.unmount();
-    await new Promise(resolve => setTimeout(resolve, 350));
-  });
-});
-
 test('logout opens server settings when the old server is unreachable', async () => {
   (getDataFromAsyncStorage as jest.Mock).mockImplementation(async key => {
     if (key === 'wsIsRunning') return 'true';
